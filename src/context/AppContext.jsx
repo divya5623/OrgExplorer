@@ -68,6 +68,7 @@ export function AppProvider({ children }) {
         setTotalRepo(cached.totalRepo || 0)
         setIsComplete(!!cached.isComplete)
         setLastOrgNames(cached.lastOrgNames || [])
+        setFailedOrgNames(cached.failedOrgNames || [])
         setIssuesData(cached.issuesData || {})
         setPullsData(cached.pullsData || {})
         setAuditComplete(!!cached.auditComplete)
@@ -92,11 +93,11 @@ export function AppProvider({ children }) {
     }
 
     saveAnalysis({
-      orgs, model, totalRepo, isComplete, lastOrgNames,
+      orgs, model, totalRepo, isComplete, lastOrgNames, failedOrgNames,
       issuesData, pullsData, auditComplete, advanceAnalyticsComplete
     })
   }, [
-    hydrating, orgs, model, totalRepo, isComplete, lastOrgNames,
+    hydrating, orgs, model, totalRepo, isComplete, lastOrgNames, failedOrgNames,
     issuesData, pullsData, auditComplete, advanceAnalyticsComplete
   ])
 
