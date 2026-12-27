@@ -52,6 +52,13 @@ export function AppProvider({ children }) {
   const restoredFromCache = useRef(false)
 
   const patRequestId = useRef(0)
+  // The model currently on screen. Audits compare against it after awaiting,
+  // because their closures still hold the model they started with.
+  const modelRef = useRef(null)
+  const publishModel = useCallback(next => {
+    modelRef.current = next
+    setModel(next)
+  }, [])
   // Restore the last analysis on startup. The model is held in memory, so
   // without this a reload, bookmark or shared link loses it entirely.
   useEffect(() => {
@@ -64,7 +71,7 @@ export function AppProvider({ children }) {
         restoredFromCache.current = true
 
         setOrgs(cached.orgs || [])
-        setModel(cached.model)
+        publishModel(cached.model)
         setTotalRepo(cached.totalRepo || 0)
         setIsComplete(!!cached.isComplete)
         setLastOrgNames(cached.lastOrgNames || [])
@@ -178,7 +185,10 @@ export function AppProvider({ children }) {
     if (!names.length) return false
     setLoading(true);
     setError('');
-    setModel(null);
+    publishModel(null);
+    // Audits of the outgoing model are now stale and will not touch these.
+    setGovLoading(false);
+    setAdvanceAnalyticsLoading(false);
     setOrgs([]);
     setIssuesData({});
     setLastOrgNames(names);
@@ -265,7 +275,7 @@ export function AppProvider({ children }) {
 
       setLoadMsg('Building analytical data model...')
       const builtModel = buildAnalyticalModel(validOrgs, reposPerOrg, contribsPerRepo, totalReposPerOrg)
-      setModel(builtModel)
+      publishModel(builtModel)
 
       setIsComplete(!!pat)
 
@@ -326,6 +336,7 @@ export function AppProvider({ children }) {
     if (!model || govLoading) return
     setGovLoading(true)
     const map = await auditRepos(model.allRepos)
+    if (modelRef.current !== model) return
     setIssuesData(map)
     setGovLoading(false)
     setAuditComplete(!!pat)
@@ -341,8 +352,9 @@ export function AppProvider({ children }) {
 
     let currentModel = model
     if (!isComplete) {
-      setGovLoading(true) // reflect "working" immediately, explore() also sets its own loading
-      const freshModel = await runFullExplore()
+      const exploring = runFullExplore()
+      setGovLoading(true) // after the call above, which resets it
+      const freshModel = await exploring
       setGovLoading(false)
       if (!freshModel) return
       currentModel = freshModel
@@ -352,6 +364,7 @@ export function AppProvider({ children }) {
 
     setGovLoading(true)
     const map = await auditRepos(currentModel.allRepos)
+    if (modelRef.current !== currentModel) return
     setIssuesData(map)
     setGovLoading(false)
     setAuditComplete(!!pat)
@@ -367,8 +380,9 @@ export function AppProvider({ children }) {
 
     let currentModel = model
     if (!isComplete) {
-      setAdvanceAnalyticsLoading(true) // reflect "working" immediately
-      const freshModel = await runFullExplore()
+      const exploring = runFullExplore()
+      setAdvanceAnalyticsLoading(true) // after the call above, which resets it
+      const freshModel = await exploring
       setAdvanceAnalyticsLoading(false)
       if (!freshModel) return
       currentModel = freshModel
@@ -386,6 +400,7 @@ export function AppProvider({ children }) {
         map[`${repo.orgLogin}/${repo.name}`] = await fetchPulls(repo.orgLogin, repo.name, pat)
       }))
     }
+    if (modelRef.current !== currentModel) return
     setPullsData(map)
     setAdvanceAnalyticsLoading(false)
     setAdvanceAnalyticsComplete(!!pat)
@@ -398,9 +413,10 @@ export function AppProvider({ children }) {
 
     let currentModel = model
     if (!isComplete) {
+      const exploring = runFullExplore()
       setGovLoading(true)
       setAdvanceAnalyticsLoading(true)
-      const freshModel = await runFullExplore()
+      const freshModel = await exploring
       setGovLoading(false)
       setAdvanceAnalyticsLoading(false)
       if (!freshModel) return
@@ -427,6 +443,7 @@ export function AppProvider({ children }) {
       })()
     ])
 
+    if (modelRef.current !== currentModel) return
     setIssuesData(issuesMap)
     setPullsData(pullsMap)
     setGovLoading(false)
