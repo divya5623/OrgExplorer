@@ -202,11 +202,7 @@ export async function resolveOrg(input, pat) {
       String(org.name || '').trim().toLowerCase() === value.toLowerCase()
     );
 
-  // Return only a unique, reliable profile-name match.
-  if (matchingProfiles.length === 1) {
-    return matchingProfiles[0];
-  }
-
+  // Check non-NOT_FOUND candidate errors before trusting a single match.
   const profileError = profileResults.find(
     result =>
       result.status === 'rejected' &&
@@ -214,6 +210,11 @@ export async function resolveOrg(input, pat) {
   );
 
   if (profileError) throw profileError.reason;
+
+  // Return only a unique, reliable profile-name match.
+  if (matchingProfiles.length === 1) {
+    return matchingProfiles[0];
+  }
 
   // Never guess when no unique organization match exists.
   throw new Error('NOT_FOUND');
