@@ -35,6 +35,7 @@ export default function HomePage() {
 
   const removeChip = c => setChips(prev => prev.filter(x => x !== c))
   const handleKey = e => {
+    if (loading) return
     if ((e.key === 'Enter' || e.key === ',') && input.trim()) {
       e.preventDefault()
       addChip(input)
@@ -48,6 +49,7 @@ export default function HomePage() {
   }
 
   const go = async (targets) => {
+    if (loading) return
     const orgs = targets || (chips.length ? chips : input.trim() ? [input.trim()] : [])
     if (!orgs.length) return
     const success = await explore(orgs)
@@ -100,7 +102,7 @@ export default function HomePage() {
             placeholder={chips.length ? 'Add another org...' : 'AOSSIE-Org, StabilityNexus, DjedAlliance...'}
             style={{ flex: 1, minWidth: 160, background: 'none', color: 'var(--text)', fontSize: 14, padding: '4px 8px', border: 'none', outline: 'none' }}
           />
-          <button onClick={() => go()} style={{ ...C.btn('primary'), padding: '8px 22px', flexShrink: 0 }}>
+          <button onClick={() => go()} disabled={loading} style={{ ...C.btn('primary'), padding: '8px 22px', flexShrink: 0 }}>
             EXPLORE
           </button>
         </div>
