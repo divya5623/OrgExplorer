@@ -37,7 +37,7 @@ export function AppProvider({ children }) {
   const [govLoading, setGovLoading] = useState(false)
   const [error, setError] = useState('')
   const [totalRepo, setTotalRepo] = useState(0)
-  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false);
+  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false)
   const [advanceAnalyticsComplete, setAdvanceAnalyticsComplete] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
   const [auditComplete, setAuditComplete] = useState(false)
@@ -90,7 +90,9 @@ export function AppProvider({ children }) {
         if (!cancelled) setHydrating(false)
       })
 
-     return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [])
   // Persist the analysis whenever it changes, including audit and analytics
   // results — those are the most expensive data to refetch.
