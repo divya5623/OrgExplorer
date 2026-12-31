@@ -65,7 +65,7 @@ export function AppProvider({ children }) {
   }, [])
 
   // Restore the last analysis on startup. The model is held in memory, so
-  // without this a reload, bookmark or shared link loses it entirely. 
+  // without this a reload, bookmark or shared link loses it entirely.
   useEffect(() => {
     let cancelled = false
 
