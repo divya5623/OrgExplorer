@@ -37,16 +37,25 @@ export function AppProvider({ children }) {
   const [govLoading, setGovLoading] = useState(false)
   const [error, setError] = useState('')
   const [totalRepo, setTotalRepo] = useState(0)
-  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false)
+  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false);
   const [advanceAnalyticsComplete, setAdvanceAnalyticsComplete] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
   const [auditComplete, setAuditComplete] = useState(false)
   const [lastOrgNames, setLastOrgNames] = useState([])
   const [failedOrgNames, setFailedOrgNames] = useState([])
+
+  // True until the cached analysis has been read, so routes that need a model
+  // wait for the restore instead of bouncing to the picker on first paint.
   const [hydrating, setHydrating] = useState(true)
 
+  // Set when state came straight from the cache, so the write-back effect can
+  // skip it. Re-saving an untouched restore would stamp a fresh savedAt on
+  // every page load and the entry would never reach its TTL.
   const restoredFromCache = useRef(false)
   const patRequestId = useRef(0)
+
+  // The model currently on screen. Audits compare against it after awaiting,
+  // because their closures still hold the model they started with.
   const exploreRequestId = useRef(0)
   const modelRef = useRef(null)
 
@@ -55,6 +64,8 @@ export function AppProvider({ children }) {
     setModel(next)
   }, [])
 
+  // Restore the last analysis on startup. The model is held in memory, so
+  // without this a reload, bookmark or shared link loses it entirely. 
   useEffect(() => {
     let cancelled = false
 
@@ -79,14 +90,14 @@ export function AppProvider({ children }) {
         if (!cancelled) setHydrating(false)
       })
 
-    return () => {
-      cancelled = true
-    }
+     return () => { cancelled = true }
   }, [])
-
+  // Persist the analysis whenever it changes, including audit and analytics
+  // results — those are the most expensive data to refetch.
   useEffect(() => {
     if (hydrating || !model) return
 
+    // Skip the write that would immediately follow a restore.
     if (restoredFromCache.current) {
       restoredFromCache.current = false
       return
@@ -166,6 +177,7 @@ export function AppProvider({ children }) {
 
       const rl = await fetchRateLimit(token)
 
+      // A newer save or delete started while this request was in flight.
       if (requestId !== patRequestId.current) return
 
       if (rl) {
@@ -179,7 +191,9 @@ export function AppProvider({ children }) {
     }
   }, [])
 
-  // Multi-org exploration
+  // Multi-org explore
+  // Trim and dedupe case-insensitively: `AOSSIE-Org` and `aossie-org`
+  // are the same org on GitHub and must not trigger duplicate fetches.
   const explore = useCallback(async orgNames => {
     const seen = new Set()
     const names = []
@@ -208,6 +222,7 @@ export function AppProvider({ children }) {
     setOrgs([])
     setIssuesData({})
     setPullsData({})
+    // Audits of the outgoing model are now stale and will not touch these.
     setLastOrgNames(names)
     setFailedOrgNames([])
     setAuditComplete(false)
@@ -364,7 +379,9 @@ export function AppProvider({ children }) {
 
       publishModel(builtModel)
       setIsComplete(!!pat)
-
+      // Save to recent searches, canonicalized to the official login
+      // casing returned by GitHub and deduplicated case-insensitively, so
+      // `AOSSIE-Org` and `aossie-org` share one entry (and one cache key).
       const prev = JSON.parse(
         localStorage.getItem('oe_recent') || '[]'
       )
@@ -401,6 +418,8 @@ export function AppProvider({ children }) {
       }
     }
   }, [pat, publishModel])
+  // re-run explore for the same orgs: used by the banner on
+  // Overview / Contributors / Repositories / Network
 
   const runFullExplore = useCallback(() => {
     if (!lastOrgNames.length) return Promise.resolve(false)
@@ -420,6 +439,7 @@ export function AppProvider({ children }) {
     )
   }, [pat])
 
+  // Shared issue-fetch logic: same repo-selection rule as contributors
   const auditRepos = useCallback(async allRepos => {
     const repos = selectAnalysisRepos(allRepos)
     const map = {}
@@ -454,6 +474,11 @@ export function AppProvider({ children }) {
     setGovLoading(false)
     setAuditComplete(!!pat)
   }, [model, pat, govLoading, auditRepos])
+  // Entry point for Governance / Analytics "Run Complete Analysis"
+  // - If repos/contributors aren't complete yet -> fetch them first (explore),
+  //   then fetch issues using the freshly-returned model (avoids stale closure).
+  // - If already complete -> skip repo fetching (cache/state already has it),
+  //   just fetch issues.
 
   const runGovernanceAnalysis = useCallback(async () => {
     if (govLoading) return
@@ -496,7 +521,11 @@ export function AppProvider({ children }) {
     pat,
     govLoading
   ])
-
+  // Advanced analytics — parallel batches of 5 (Section 3.2.5)
+  // Entry point for Analytics "Run Complete Analysis"
+  // - If repos/contributors aren't complete yet -> fetch them first (explore),
+  //   then fetch pulls using the freshly-returned model (avoids stale closure).
+  // - If already complete -> skip repo fetching, just fetch pulls.
   const runAdvanceAnalytics = useCallback(async () => {
     if (advanceAnalyticsLoading) return
 
@@ -553,7 +582,8 @@ export function AppProvider({ children }) {
     pat,
     advanceAnalyticsLoading
   ])
-
+  // Combined entry point for the whole Analytics page banner
+  // Runs explore() once if needed, then fetches issues + pulls in parallel
   const runFullAnalytics = useCallback(async () => {
     if (govLoading || advanceAnalyticsLoading) return
 
@@ -684,6 +714,7 @@ export function AppProvider({ children }) {
       hydrating,
       failedOrgNames,
       explore,
+
       runFullExplore,
       runAudit,
       runGovernanceAnalysis,
