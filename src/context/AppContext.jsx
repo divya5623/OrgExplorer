@@ -37,7 +37,7 @@ export function AppProvider({ children }) {
   const [govLoading, setGovLoading] = useState(false)
   const [error, setError] = useState('')
   const [totalRepo, setTotalRepo] = useState(0)
-  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false)
+  const [advanceAnalyticsLoading, setAdvanceAnalyticsLoading] = useState(false);
   const [advanceAnalyticsComplete, setAdvanceAnalyticsComplete] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
   const [auditComplete, setAuditComplete] = useState(false)
@@ -482,6 +482,7 @@ export function AppProvider({ children }) {
   // - If already complete -> skip repo fetching (cache/state already has it),
   //   just fetch issues.
 
+  // Governance audit : used directly when repos are already complete
   const runGovernanceAnalysis = useCallback(async () => {
     if (govLoading) return
 
